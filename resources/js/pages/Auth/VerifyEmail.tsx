@@ -1,5 +1,6 @@
 import { Head, router, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
 import { GuestLayout } from '@/layouts/GuestLayout';
 
 export default function VerifyEmail({ status }: { status?: string }) {
@@ -15,26 +16,18 @@ export default function VerifyEmail({ status }: { status?: string }) {
             <Head title="Verify Email" />
 
             {status === 'verification-link-sent' && (
-                <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700">
+                <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
                     A new verification link has been sent to your email address.
                 </div>
             )}
 
             <form onSubmit={submit} className="space-y-3">
-                <button
-                    type="submit"
-                    disabled={processing}
-                    className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-60"
-                >
+                <Button type="submit" disabled={processing} className="w-full">
                     Resend verification email
-                </button>
-                <button
-                    type="button"
-                    onClick={() => router.post('/logout')}
-                    className="w-full rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50"
-                >
+                </Button>
+                <Button type="button" variant="outline" onClick={() => router.post('/logout')} className="w-full">
                     Sign out
-                </button>
+                </Button>
             </form>
         </GuestLayout>
     );

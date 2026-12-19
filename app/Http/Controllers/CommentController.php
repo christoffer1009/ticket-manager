@@ -9,6 +9,7 @@ use App\Models\Ticket;
 use App\Services\TicketService;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 
 class CommentController extends Controller
 {
@@ -38,20 +39,23 @@ class CommentController extends Controller
     {
         $this->authorize('update', $comment);
 
-        $comment->update([
-            'body' => $request->validated('body'),
-        ]);
+        $this->ticketService->updateComment(
+            $ticket,
+            $comment,
+            $request->user(),
+            $request->validated('body'),
+        );
 
         return redirect()
             ->route('tickets.show', $ticket)
             ->with('success', 'Comment updated.');
     }
 
-    public function destroy(Ticket $ticket, Comment $comment): RedirectResponse
+    public function destroy(Request $request, Ticket $ticket, Comment $comment): RedirectResponse
     {
         $this->authorize('delete', $comment);
 
-        $comment->delete();
+        $this->ticketService->deleteComment($ticket, $comment, $request->user());
 
         return redirect()
             ->route('tickets.show', $ticket)

@@ -13,16 +13,47 @@ export interface AuthUser {
     is_staff: boolean;
 }
 
+export interface RealtimeConfig {
+    enabled: boolean;
+    key: string | null;
+    host: string | null;
+    port: number | null;
+    scheme: string | null;
+}
+
 export interface SharedProps {
     auth: {
         user: AuthUser | null;
     };
     flash: {
+        id?: string | null;
         success: string | null;
         error: string | null;
     };
     demo_mode: boolean;
+    realtime: RealtimeConfig;
     [key: string]: unknown;
+}
+
+export interface TicketChangedPayload {
+    ticket_id: number;
+    title: string;
+    change_type: 'created' | 'updated' | 'assigned' | 'deleted';
+    summary: string;
+    actor_id: number;
+    actor_name: string;
+    occurred_at: string;
+}
+
+export interface CommentPostedPayload {
+    ticket_id: number;
+    title: string;
+    comment_id: number;
+    is_internal: boolean;
+    action: 'created' | 'updated' | 'deleted';
+    actor_id: number;
+    actor_name: string;
+    occurred_at: string;
 }
 
 export interface SelectOption<T extends string = string> {

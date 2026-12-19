@@ -28,6 +28,8 @@ class HandleInertiaRequests extends Middleware
     public function share(Request $request): array
     {
         $user = $request->user();
+        $reverbEnabled = config('broadcasting.default') === 'reverb'
+            && ! empty(config('broadcasting.connections.reverb.key'));
 
         return [
             ...parent::share($request),
@@ -43,10 +45,20 @@ class HandleInertiaRequests extends Middleware
                 ] : null,
             ],
             'flash' => [
+                'id' => fn () => ($request->session()->has('success') || $request->session()->has('error'))
+                    ? (string) microtime(true)
+                    : null,
                 'success' => fn () => $request->session()->get('success'),
                 'error' => fn () => $request->session()->get('error'),
             ],
             'demo_mode' => (bool) config('app.demo_mode', false),
+            'realtime' => [
+                'enabled' => $reverbEnabled,
+                'key' => $reverbEnabled ? config('broadcasting.connections.reverb.key') : null,
+                'host' => $reverbEnabled ? config('broadcasting.connections.reverb.options.host', '127.0.0.1') : null,
+                'port' => $reverbEnabled ? (int) config('broadcasting.connections.reverb.options.port', 8080) : null,
+                'scheme' => $reverbEnabled ? config('broadcasting.connections.reverb.options.scheme', 'http') : null,
+            ],
         ];
     }
 }

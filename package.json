@@ -8,9 +8,15 @@
     },
     "dependencies": {
         "@inertiajs/react": "^2.0.0",
+        "class-variance-authority": "^0.7.1",
+        "clsx": "^2.1.1",
+        "laravel-echo": "^2.6.3",
         "lucide-react": "^0.511.0",
+        "pusher-js": "^8.6.0",
         "react": "^19.0.0",
-        "react-dom": "^19.0.0"
+        "react-dom": "^19.0.0",
+        "sonner": "^2.0.8",
+        "tailwind-merge": "^3.7.3"
     },
     "devDependencies": {
         "@tailwindcss/vite": "^4.0.0",

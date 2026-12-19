@@ -1,5 +1,7 @@
 import { Head, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input, Label } from '@/components/ui/form';
 import { GuestLayout } from '@/layouts/GuestLayout';
 
 export default function ConfirmPassword() {
@@ -16,28 +18,24 @@ export default function ConfirmPassword() {
 
             <form onSubmit={submit} className="space-y-4">
                 <div>
-                    <label htmlFor="password" className="block text-sm font-medium text-slate-700">
-                        Password
-                    </label>
-                    <input
+                    <Label htmlFor="password">Password</Label>
+                    <Input
                         id="password"
                         type="password"
                         value={data.password}
                         required
                         autoFocus
                         onChange={(e) => setData('password', e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-2xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                        className="mt-1"
                     />
-                    {errors.password && <p className="mt-1 text-xs text-rose-600">{errors.password}</p>}
+                    {errors.password && (
+                        <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.password}</p>
+                    )}
                 </div>
 
-                <button
-                    type="submit"
-                    disabled={processing}
-                    className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-60"
-                >
+                <Button type="submit" disabled={processing} className="w-full">
                     Confirm
-                </button>
+                </Button>
             </form>
         </GuestLayout>
     );

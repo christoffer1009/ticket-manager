@@ -1,6 +1,10 @@
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import { RoleBadge } from '@/components/Badges';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Input, Label } from '@/components/ui/form';
 import { AppLayout } from '@/layouts/AppLayout';
 import type { SharedProps } from '@/types';
 
@@ -34,7 +38,10 @@ export default function ProfileEdit() {
         e.preventDefault();
         passwordForm.put('/password', {
             preserveScroll: true,
-            onSuccess: () => passwordForm.reset(),
+            onSuccess: () => {
+                passwordForm.reset();
+                toast.success('Password updated.');
+            },
         });
     };
 
@@ -53,176 +60,161 @@ export default function ProfileEdit() {
             <div className="mx-auto max-w-2xl space-y-6">
                 <div className="flex items-center justify-between">
                     <div>
-                        <h1 className="text-xl font-semibold tracking-tight text-slate-900">Profile Settings</h1>
-                        <p className="mt-1 text-sm text-slate-500">Manage your account information and credentials.</p>
+                        <h1 className="text-xl font-semibold tracking-tight text-foreground">Profile Settings</h1>
+                        <p className="mt-1 text-sm text-muted-foreground">
+                            Manage your account information and credentials.
+                        </p>
                     </div>
                     <RoleBadge role={user.role} label={user.role_label} />
                 </div>
 
-                <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
-                    <h2 className="text-base font-semibold text-slate-900">Account information</h2>
+                <Card className="p-6">
+                    <h2 className="text-base font-semibold text-foreground">Account information</h2>
                     <form onSubmit={submitProfile} className="mt-4 space-y-4">
                         <div>
-                            <label htmlFor="profile-name" className="block text-sm font-medium text-slate-700">
-                                Name
-                            </label>
-                            <input
+                            <Label htmlFor="profile-name">Name</Label>
+                            <Input
                                 id="profile-name"
                                 type="text"
                                 value={profileForm.data.name}
                                 required
                                 onChange={(e) => profileForm.setData('name', e.target.value)}
-                                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                                className="mt-1"
                             />
                             {profileForm.errors.name && (
-                                <p className="mt-1 text-xs text-rose-600">{profileForm.errors.name}</p>
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                                    {profileForm.errors.name}
+                                </p>
                             )}
                         </div>
 
                         <div>
-                            <label htmlFor="profile-email" className="block text-sm font-medium text-slate-700">
-                                Email
-                            </label>
-                            <input
+                            <Label htmlFor="profile-email">Email</Label>
+                            <Input
                                 id="profile-email"
                                 type="email"
                                 value={profileForm.data.email}
                                 required
                                 onChange={(e) => profileForm.setData('email', e.target.value)}
-                                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                                className="mt-1"
                             />
                             {profileForm.errors.email && (
-                                <p className="mt-1 text-xs text-rose-600">{profileForm.errors.email}</p>
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                                    {profileForm.errors.email}
+                                </p>
                             )}
                         </div>
 
                         <div className="flex justify-end">
-                            <button
-                                type="submit"
-                                disabled={profileForm.processing}
-                                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60"
-                            >
+                            <Button type="submit" disabled={profileForm.processing}>
                                 {profileForm.processing ? 'Saving...' : 'Save changes'}
-                            </button>
+                            </Button>
                         </div>
                     </form>
-                </section>
+                </Card>
 
-                <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
-                    <h2 className="text-base font-semibold text-slate-900">Update password</h2>
+                <Card className="p-6">
+                    <h2 className="text-base font-semibold text-foreground">Update password</h2>
                     <form onSubmit={submitPassword} className="mt-4 space-y-4">
                         <div>
-                            <label htmlFor="current-password" className="block text-sm font-medium text-slate-700">
-                                Current password
-                            </label>
-                            <input
+                            <Label htmlFor="current-password">Current password</Label>
+                            <Input
                                 id="current-password"
                                 type="password"
                                 value={passwordForm.data.current_password}
                                 required
                                 onChange={(e) => passwordForm.setData('current_password', e.target.value)}
-                                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                                className="mt-1"
                             />
                             {passwordForm.errors.current_password && (
-                                <p className="mt-1 text-xs text-rose-600">{passwordForm.errors.current_password}</p>
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                                    {passwordForm.errors.current_password}
+                                </p>
                             )}
                         </div>
 
                         <div>
-                            <label htmlFor="new-password" className="block text-sm font-medium text-slate-700">
-                                New password
-                            </label>
-                            <input
+                            <Label htmlFor="new-password">New password</Label>
+                            <Input
                                 id="new-password"
                                 type="password"
                                 value={passwordForm.data.password}
                                 required
                                 onChange={(e) => passwordForm.setData('password', e.target.value)}
-                                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                                className="mt-1"
                             />
                             {passwordForm.errors.password && (
-                                <p className="mt-1 text-xs text-rose-600">{passwordForm.errors.password}</p>
+                                <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                                    {passwordForm.errors.password}
+                                </p>
                             )}
                         </div>
 
                         <div>
-                            <label htmlFor="confirm-new-password" className="block text-sm font-medium text-slate-700">
-                                Confirm new password
-                            </label>
-                            <input
+                            <Label htmlFor="confirm-new-password">Confirm new password</Label>
+                            <Input
                                 id="confirm-new-password"
                                 type="password"
                                 value={passwordForm.data.password_confirmation}
                                 required
                                 onChange={(e) => passwordForm.setData('password_confirmation', e.target.value)}
-                                className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                                className="mt-1"
                             />
                         </div>
 
                         <div className="flex justify-end">
-                            <button
-                                type="submit"
-                                disabled={passwordForm.processing}
-                                className="rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white transition hover:bg-slate-800 disabled:opacity-60"
-                            >
+                            <Button type="submit" disabled={passwordForm.processing}>
                                 {passwordForm.processing ? 'Updating...' : 'Update password'}
-                            </button>
+                            </Button>
                         </div>
                     </form>
-                </section>
+                </Card>
 
-                <section className="rounded-xl border border-rose-200 bg-white p-6 shadow-2xs">
-                    <h2 className="text-base font-semibold text-rose-700">Delete account</h2>
-                    <p className="mt-1 text-sm text-slate-600">
+                <Card className="border-rose-200 p-6 dark:border-rose-900/70">
+                    <h2 className="text-base font-semibold text-rose-600 dark:text-rose-400">Delete account</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
                         Permanently remove your account and tickets you created. This action cannot be undone.
                     </p>
 
                     {!confirmingDelete ? (
-                        <button
+                        <Button
                             type="button"
+                            variant="destructiveOutline"
                             onClick={() => setConfirmingDelete(true)}
-                            className="mt-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-2 text-sm font-medium text-rose-700 transition hover:bg-rose-100"
+                            className="mt-4"
                         >
                             Delete account
-                        </button>
+                        </Button>
                     ) : (
                         <form onSubmit={submitDelete} className="mt-4 space-y-3">
                             <div>
-                                <label htmlFor="delete-password" className="block text-sm font-medium text-slate-700">
-                                    Confirm with your password
-                                </label>
-                                <input
+                                <Label htmlFor="delete-password">Confirm with your password</Label>
+                                <Input
                                     id="delete-password"
                                     type="password"
                                     value={deleteForm.data.password}
                                     required
                                     autoFocus
                                     onChange={(e) => deleteForm.setData('password', e.target.value)}
-                                    className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-rose-600 focus:outline-none focus:ring-2 focus:ring-rose-600/10"
+                                    className="mt-1"
                                 />
                                 {deleteForm.errors.password && (
-                                    <p className="mt-1 text-xs text-rose-600">{deleteForm.errors.password}</p>
+                                    <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                                        {deleteForm.errors.password}
+                                    </p>
                                 )}
                             </div>
                             <div className="flex items-center gap-2">
-                                <button
-                                    type="submit"
-                                    disabled={deleteForm.processing}
-                                    className="rounded-lg bg-rose-600 px-4 py-2 text-sm font-medium text-white transition hover:bg-rose-700 disabled:opacity-60"
-                                >
+                                <Button type="submit" variant="destructive" disabled={deleteForm.processing}>
                                     Confirm deletion
-                                </button>
-                                <button
-                                    type="button"
-                                    onClick={() => setConfirmingDelete(false)}
-                                    className="rounded-lg border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"
-                                >
+                                </Button>
+                                <Button type="button" variant="outline" onClick={() => setConfirmingDelete(false)}>
                                     Cancel
-                                </button>
+                                </Button>
                             </div>
                         </form>
                     )}
-                </section>
+                </Card>
             </div>
         </AppLayout>
     );

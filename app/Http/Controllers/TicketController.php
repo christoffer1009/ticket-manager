@@ -274,12 +274,12 @@ class TicketController extends Controller
             ->with('success', "Ticket #{$ticket->id} updated.");
     }
 
-    public function destroy(Ticket $ticket): RedirectResponse
+    public function destroy(Request $request, Ticket $ticket): RedirectResponse
     {
         $this->authorize('delete', $ticket);
 
         $id = $ticket->id;
-        $ticket->delete();
+        $this->ticketService->delete($ticket, $request->user());
 
         return redirect()
             ->route('tickets.index')

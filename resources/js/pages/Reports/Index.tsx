@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import { useState } from 'react';
+import { Card } from '@/components/ui/card';
 import { AppLayout } from '@/layouts/AppLayout';
 import { getInitials } from '@/lib/format';
 
@@ -98,64 +99,68 @@ export default function ReportsIndex({
 
             <div className="space-y-6">
                 <div>
-                    <h1 className="text-2xl font-semibold tracking-tight text-slate-900">Operational Reports</h1>
-                    <p className="mt-1 text-sm text-slate-500">
+                    <h1 className="text-2xl font-semibold tracking-tight text-foreground">Operational Reports</h1>
+                    <p className="mt-1 text-sm text-muted-foreground">
                         Aggregated ticket throughput, SLA compliance, and team resolution metrics.
                     </p>
                 </div>
 
                 {/* KPI Strip */}
                 <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
-                    <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
-                        <div className="text-xs font-medium text-slate-500">Total Tickets</div>
-                        <div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">{kpis.total}</div>
-                    </div>
-                    <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
-                        <div className="text-xs font-medium text-slate-500">Active</div>
-                        <div className="mt-1 text-2xl font-semibold tabular-nums text-sky-700">{kpis.active}</div>
-                    </div>
-                    <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
-                        <div className="text-xs font-medium text-slate-500">Closed</div>
-                        <div className="mt-1 text-2xl font-semibold tabular-nums text-emerald-700">{kpis.closed}</div>
-                    </div>
-                    <div className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs">
-                        <div className="text-xs font-medium text-slate-500">SLA Breached</div>
+                    <Card className="p-4">
+                        <div className="text-xs font-medium text-muted-foreground">Total Tickets</div>
+                        <div className="mt-1 text-2xl font-semibold tabular-nums text-foreground">{kpis.total}</div>
+                    </Card>
+                    <Card className="p-4">
+                        <div className="text-xs font-medium text-muted-foreground">Active</div>
+                        <div className="mt-1 text-2xl font-semibold tabular-nums text-sky-600 dark:text-sky-400">
+                            {kpis.active}
+                        </div>
+                    </Card>
+                    <Card className="p-4">
+                        <div className="text-xs font-medium text-muted-foreground">Closed</div>
+                        <div className="mt-1 text-2xl font-semibold tabular-nums text-emerald-600 dark:text-emerald-400">
+                            {kpis.closed}
+                        </div>
+                    </Card>
+                    <Card className="p-4">
+                        <div className="text-xs font-medium text-muted-foreground">SLA Breached</div>
                         <div
                             className={`mt-1 text-2xl font-semibold tabular-nums ${
-                                kpis.overdue > 0 ? 'text-rose-600' : 'text-slate-900'
+                                kpis.overdue > 0 ? 'text-rose-600 dark:text-rose-400' : 'text-foreground'
                             }`}
                         >
                             {kpis.overdue}
                         </div>
-                    </div>
-                    <div className="col-span-2 rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs lg:col-span-1">
-                        <div className="text-xs font-medium text-slate-500">Avg. Resolution</div>
-                        <div className="mt-1 text-2xl font-semibold tabular-nums text-slate-900">
+                    </Card>
+                    <Card className="col-span-2 p-4 lg:col-span-1">
+                        <div className="text-xs font-medium text-muted-foreground">Avg. Resolution</div>
+                        <div className="mt-1 text-2xl font-semibold tabular-nums text-foreground">
                             {kpis.avg_resolution_hours}h
                         </div>
-                    </div>
+                    </Card>
                 </div>
 
                 {/* 30-day Created vs Closed SVG Chart */}
-                <section className="rounded-xl border border-slate-200/90 bg-white p-6 shadow-2xs">
+                <Card className="p-6">
                     <div className="flex flex-wrap items-center justify-between gap-3">
                         <div>
-                            <h2 className="text-base font-semibold text-slate-900">
+                            <h2 className="text-base font-semibold text-foreground">
                                 30-Day Volume: Created vs. Closed
                             </h2>
-                            <p className="text-xs text-slate-500">
+                            <p className="text-xs text-muted-foreground">
                                 {activeHover
                                     ? `${activeHover.date}: ${activeHover.created} created, ${activeHover.closed} closed`
                                     : 'Hover over any day to inspect daily ticket throughput.'}
                             </p>
                         </div>
-                        <div className="flex items-center gap-4 text-xs font-medium text-slate-600">
+                        <div className="flex items-center gap-4 text-xs font-medium text-muted-foreground">
                             <span className="flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-full bg-sky-600" />
+                                <span className="h-2.5 w-2.5 rounded-full bg-sky-500" />
                                 Created
                             </span>
                             <span className="flex items-center gap-1.5">
-                                <span className="h-2.5 w-2.5 rounded-full bg-emerald-600" />
+                                <span className="h-2.5 w-2.5 rounded-full bg-emerald-500" />
                                 Closed
                             </span>
                         </div>
@@ -177,18 +182,18 @@ export default function ReportsIndex({
                                             x2={chartWidth - padX}
                                             y1={y}
                                             y2={y}
-                                            stroke="#e2e8f0"
+                                            className="stroke-border"
                                             strokeDasharray="3 3"
                                         />
-                                        <text x={4} y={y + 4} className="fill-slate-400 text-[10px]">
+                                        <text x={4} y={y + 4} className="fill-muted-foreground text-[10px]">
                                             {tick}
                                         </text>
                                     </g>
                                 );
                             })}
 
-                            <path d={createdPath} fill="none" stroke="#0284c7" strokeWidth="2.25" strokeLinejoin="round" />
-                            <path d={closedPath} fill="none" stroke="#059669" strokeWidth="2.25" strokeLinejoin="round" />
+                            <path d={createdPath} fill="none" stroke="#0ea5e9" strokeWidth="2.25" strokeLinejoin="round" />
+                            <path d={closedPath} fill="none" stroke="#10b981" strokeWidth="2.25" strokeLinejoin="round" />
 
                             {timeline.map((point, idx) => {
                                 const x = toX(idx);
@@ -201,7 +206,7 @@ export default function ReportsIndex({
                                                 x2={x}
                                                 y1={padY}
                                                 y2={padY + plotH}
-                                                stroke="#94a3b8"
+                                                className="stroke-muted-foreground"
                                                 strokeWidth="1"
                                             />
                                         )}
@@ -209,13 +214,13 @@ export default function ReportsIndex({
                                             cx={x}
                                             cy={toY(point.created)}
                                             r={isHovered ? 4.5 : 2.5}
-                                            className="fill-sky-600"
+                                            className="fill-sky-500"
                                         />
                                         <circle
                                             cx={x}
                                             cy={toY(point.closed)}
                                             r={isHovered ? 4.5 : 2.5}
-                                            className="fill-emerald-600"
+                                            className="fill-emerald-500"
                                         />
                                         <rect
                                             x={x - plotW / timeline.length / 2}
@@ -231,7 +236,7 @@ export default function ReportsIndex({
                                                 x={x}
                                                 y={chartHeight - 3}
                                                 textAnchor="middle"
-                                                className="fill-slate-400 text-[10px]"
+                                                className="fill-muted-foreground text-[10px]"
                                             >
                                                 {point.date}
                                             </text>
@@ -241,24 +246,24 @@ export default function ReportsIndex({
                             })}
                         </svg>
                     </div>
-                </section>
+                </Card>
 
                 {/* Status & Priority Breakdowns */}
                 <div className="grid gap-6 md:grid-cols-2">
-                    <section className="rounded-xl border border-slate-200/90 bg-white p-6 shadow-2xs">
-                        <h2 className="text-base font-semibold text-slate-900">Tickets by Status</h2>
+                    <Card className="p-6">
+                        <h2 className="text-base font-semibold text-foreground">Tickets by Status</h2>
                         <div className="mt-4 space-y-3.5">
                             {by_status.map((item) => {
                                 const pct = kpis.total > 0 ? Math.round((item.count / kpis.total) * 100) : 0;
                                 return (
                                     <div key={item.key}>
                                         <div className="flex items-center justify-between text-sm">
-                                            <span className="font-medium text-slate-700">{item.label}</span>
-                                            <span className="tabular-nums text-slate-500">
+                                            <span className="font-medium text-foreground">{item.label}</span>
+                                            <span className="tabular-nums text-muted-foreground">
                                                 {item.count} ({pct}%)
                                             </span>
                                         </div>
-                                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary">
                                             <div
                                                 className={`h-full rounded-full ${STATUS_BAR_COLOR[item.key] ?? 'bg-slate-600'}`}
                                                 style={{ width: `${pct}%` }}
@@ -268,22 +273,22 @@ export default function ReportsIndex({
                                 );
                             })}
                         </div>
-                    </section>
+                    </Card>
 
-                    <section className="rounded-xl border border-slate-200/90 bg-white p-6 shadow-2xs">
-                        <h2 className="text-base font-semibold text-slate-900">Tickets by Priority</h2>
+                    <Card className="p-6">
+                        <h2 className="text-base font-semibold text-foreground">Tickets by Priority</h2>
                         <div className="mt-4 space-y-3.5">
                             {by_priority.map((item) => {
                                 const pct = kpis.total > 0 ? Math.round((item.count / kpis.total) * 100) : 0;
                                 return (
                                     <div key={item.key}>
                                         <div className="flex items-center justify-between text-sm">
-                                            <span className="font-medium text-slate-700">{item.label}</span>
-                                            <span className="tabular-nums text-slate-500">
+                                            <span className="font-medium text-foreground">{item.label}</span>
+                                            <span className="tabular-nums text-muted-foreground">
                                                 {item.count} ({pct}%)
                                             </span>
                                         </div>
-                                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-slate-100">
+                                        <div className="mt-1.5 h-2 overflow-hidden rounded-full bg-secondary">
                                             <div
                                                 className={`h-full rounded-full ${PRIORITY_BAR_COLOR[item.key] ?? 'bg-slate-600'}`}
                                                 style={{ width: `${pct}%` }}
@@ -293,23 +298,23 @@ export default function ReportsIndex({
                                 );
                             })}
                         </div>
-                    </section>
+                    </Card>
                 </div>
 
                 {/* Top Technicians Leaderboard */}
-                <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-2xs">
-                    <div className="border-b border-slate-200 px-6 py-4">
-                        <h2 className="text-base font-semibold text-slate-900">Top Resolvers</h2>
-                        <p className="text-xs text-slate-500">Staff ranked by total closed tickets.</p>
+                <Card className="overflow-hidden">
+                    <div className="border-b border-border px-6 py-4">
+                        <h2 className="text-base font-semibold text-foreground">Top Resolvers</h2>
+                        <p className="text-xs text-muted-foreground">Staff ranked by total closed tickets.</p>
                     </div>
                     {top_technicians.length === 0 ? (
-                        <div className="px-6 py-10 text-center text-sm text-slate-500">
+                        <div className="px-6 py-10 text-center text-sm text-muted-foreground">
                             No closed tickets assigned to staff yet.
                         </div>
                     ) : (
                         <div className="overflow-x-auto">
-                            <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
-                                <thead className="bg-slate-50 text-xs font-medium uppercase tracking-wider text-slate-500">
+                            <table className="min-w-full divide-y divide-border text-left text-sm">
+                                <thead className="bg-muted/60 text-xs font-medium uppercase tracking-wider text-muted-foreground">
                                     <tr>
                                         <th className="px-6 py-3">Staff Member</th>
                                         <th className="px-6 py-3">Role</th>
@@ -317,22 +322,22 @@ export default function ReportsIndex({
                                         <th className="px-6 py-3 text-right">Closed Tickets</th>
                                     </tr>
                                 </thead>
-                                <tbody className="divide-y divide-slate-100">
+                                <tbody className="divide-y divide-border">
                                     {top_technicians.map((tech) => (
                                         <tr key={tech.id}>
                                             <td className="px-6 py-3.5">
                                                 <div className="flex items-center gap-2.5">
-                                                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700">
+                                                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
                                                         {getInitials(tech.name)}
                                                     </span>
-                                                    <span className="font-medium text-slate-900">{tech.name}</span>
+                                                    <span className="font-medium text-foreground">{tech.name}</span>
                                                 </div>
                                             </td>
-                                            <td className="px-6 py-3.5 text-slate-600">{tech.role}</td>
-                                            <td className="px-6 py-3.5 text-right tabular-nums text-slate-600">
+                                            <td className="px-6 py-3.5 text-muted-foreground">{tech.role}</td>
+                                            <td className="px-6 py-3.5 text-right tabular-nums text-muted-foreground">
                                                 {tech.active_count}
                                             </td>
-                                            <td className="px-6 py-3.5 text-right font-semibold tabular-nums text-slate-900">
+                                            <td className="px-6 py-3.5 text-right font-semibold tabular-nums text-foreground">
                                                 {tech.closed_count}
                                             </td>
                                         </tr>
@@ -341,7 +346,7 @@ export default function ReportsIndex({
                             </table>
                         </div>
                     )}
-                </section>
+                </Card>
             </div>
         </AppLayout>
     );

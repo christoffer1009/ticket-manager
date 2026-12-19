@@ -1,5 +1,7 @@
 import { Head, Link, useForm } from '@inertiajs/react';
 import type { FormEvent } from 'react';
+import { Button } from '@/components/ui/button';
+import { Input, Label } from '@/components/ui/form';
 import { GuestLayout } from '@/layouts/GuestLayout';
 
 export default function ForgotPassword({ status }: { status?: string }) {
@@ -15,39 +17,33 @@ export default function ForgotPassword({ status }: { status?: string }) {
             <Head title="Forgot Password" />
 
             {status && (
-                <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700">
+                <div className="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3.5 py-2.5 text-sm text-emerald-700 dark:border-emerald-800/70 dark:bg-emerald-950/60 dark:text-emerald-300">
                     {status}
                 </div>
             )}
 
             <form onSubmit={submit} className="space-y-4">
                 <div>
-                    <label htmlFor="email" className="block text-sm font-medium text-slate-700">
-                        Email
-                    </label>
-                    <input
+                    <Label htmlFor="email">Email</Label>
+                    <Input
                         id="email"
                         type="email"
                         value={data.email}
                         required
                         autoFocus
                         onChange={(e) => setData('email', e.target.value)}
-                        className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm text-slate-900 shadow-2xs focus:border-slate-900 focus:outline-none focus:ring-2 focus:ring-slate-900/10"
+                        className="mt-1"
                     />
-                    {errors.email && <p className="mt-1 text-xs text-rose-600">{errors.email}</p>}
+                    {errors.email && <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">{errors.email}</p>}
                 </div>
 
-                <button
-                    type="submit"
-                    disabled={processing}
-                    className="w-full rounded-lg bg-slate-900 px-4 py-2.5 text-sm font-medium text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-60"
-                >
+                <Button type="submit" disabled={processing} className="w-full">
                     {processing ? 'Sending...' : 'Email reset link'}
-                </button>
+                </Button>
             </form>
 
-            <p className="mt-5 text-center text-sm text-slate-500">
-                <Link href="/login" className="font-medium text-slate-900 hover:underline">
+            <p className="mt-5 text-center text-sm text-muted-foreground">
+                <Link href="/login" className="font-medium text-foreground hover:underline">
                     Back to sign in
                 </Link>
             </p>

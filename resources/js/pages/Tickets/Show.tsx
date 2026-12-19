@@ -1,4 +1,4 @@
-import { Head, Link, router, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     Edit3,
@@ -10,12 +10,26 @@ import {
     UserCheck,
     UserPlus,
 } from 'lucide-react';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
+import { toast } from 'sonner';
 import { PriorityBadge, RoleBadge, SlaBadge, StatusBadge } from '@/components/Badges';
 import { ConfirmModal } from '@/components/ConfirmModal';
+import { Button, buttonVariants } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { Select, Textarea } from '@/components/ui/form';
 import { AppLayout } from '@/layouts/AppLayout';
+import { getEcho } from '@/lib/echo';
 import { formatDateTime, formatRelativeTime, getInitials } from '@/lib/format';
-import type { ActivityItem, CommentItem, SelectOption, StaffOption, TicketDetail } from '@/types';
+import type {
+    ActivityItem,
+    CommentItem,
+    CommentPostedPayload,
+    SelectOption,
+    SharedProps,
+    StaffOption,
+    TicketChangedPayload,
+    TicketDetail,
+} from '@/types';
 
 interface TicketShowProps {
     ticket: TicketDetail;
@@ -41,6 +55,9 @@ export default function TicketsShow({
     staff,
     can,
 }: TicketShowProps) {
+    const { auth, realtime } = usePage<SharedProps>().props;
+    const user = auth.user;
+
     const [deleteTicketOpen, setDeleteTicketOpen] = useState(false);
     const [deletingTicket, setDeletingTicket] = useState(false);
     const [commentToDelete, setCommentToDelete] = useState<CommentItem | null>(null);
@@ -58,6 +75,76 @@ export default function TicketsShow({
     const assignForm = useForm({
         assignee_id: ticket.assignee?.id ? String(ticket.assignee.id) : '',
     });
+
+    useEffect(() => {
+        assignForm.setData('assignee_id', ticket.assignee?.id ? String(ticket.assignee.id) : '');
+    }, [ticket.assignee?.id]);
+
+    useEffect(() => {
+        if (!user) return;
+        const echo = getEcho(realtime);
+        if (!echo) return;
+
+        const ticketChannelName = `tickets.${ticket.id}`;
+        const ticketChannel = echo.private(ticketChannelName);
+
+        ticketChannel.listen('.ticket.changed', (payload: TicketChangedPayload) => {
+            if (payload.actor_id === user.id) {
+                return;
+            }
+            if (payload.change_type === 'deleted') {
+                toast.warning(payload.summary);
+                router.visit('/tickets');
+                return;
+            }
+
+            router.reload({ only: ['ticket', 'activities', 'allowed_statuses'] });
+            toast.info(payload.summary);
+        });
+
+        ticketChannel.listen('.comment.posted', (payload: CommentPostedPayload) => {
+            if (payload.actor_id === user.id) {
+                return;
+            }
+            router.reload({ only: ['comments', 'activities'] });
+            const verb =
+                payload.action === 'deleted'
+                    ? 'removed a comment on'
+                    : payload.action === 'updated'
+                      ? 'edited a comment on'
+                      : 'replied to';
+            toast.info(`${payload.actor_name} ${verb} Ticket #${payload.ticket_id}`);
+        });
+
+        // Staff also subscribe to the isolated internal-notes channel; clients never authorize onto it.
+        const staffChannelName = `tickets.${ticket.id}.staff`;
+        const staffChannel = user.is_staff ? echo.private(staffChannelName) : null;
+        if (staffChannel) {
+            staffChannel.listen('.comment.posted', (payload: CommentPostedPayload) => {
+                if (payload.actor_id === user.id) {
+                    return;
+                }
+                router.reload({ only: ['comments', 'activities'] });
+                const verb =
+                    payload.action === 'deleted'
+                        ? 'removed an internal note on'
+                        : payload.action === 'updated'
+                          ? 'edited an internal note on'
+                          : 'added an internal note on';
+                toast.info(`${payload.actor_name} ${verb} Ticket #${payload.ticket_id}`);
+            });
+        }
+
+        return () => {
+            ticketChannel.stopListening('.ticket.changed');
+            ticketChannel.stopListening('.comment.posted');
+            echo.leave(ticketChannelName);
+            if (staffChannel) {
+                staffChannel.stopListening('.comment.posted');
+                echo.leave(staffChannelName);
+            }
+        };
+    }, [ticket.id, user?.id, user?.is_staff, realtime]);
 
     const submitComment = (e: FormEvent) => {
         e.preventDefault();
@@ -143,93 +230,86 @@ export default function TicketsShow({
                     <div className="space-y-2">
                         <Link
                             href="/tickets"
-                            className="inline-flex items-center gap-1.5 text-sm font-medium text-slate-500 transition hover:text-slate-900"
+                            className="inline-flex items-center gap-1.5 text-sm font-medium text-muted-foreground transition hover:text-foreground"
                         >
                             <ArrowLeft className="h-4 w-4" />
                             Back to tickets
                         </Link>
                         <div className="flex flex-wrap items-center gap-2.5">
-                            <span className="font-mono text-sm font-medium text-slate-400">#{ticket.id}</span>
+                            <span className="font-mono text-sm font-medium text-muted-foreground">#{ticket.id}</span>
                             <StatusBadge status={ticket.status} label={ticket.status_label} />
                             <PriorityBadge priority={ticket.priority} label={ticket.priority_label} />
-                            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-medium text-slate-600">
+                            <span className="rounded-md bg-secondary px-2 py-0.5 text-xs font-medium text-secondary-foreground">
                                 {ticket.category_label}
                             </span>
                         </div>
-                        <h1 className="text-2xl font-semibold tracking-tight text-slate-900">{ticket.title}</h1>
-                        <p className="text-xs text-slate-500">
-                            Opened by <span className="font-medium text-slate-700">{ticket.requester.name}</span> ·{' '}
+                        <h1 className="text-2xl font-semibold tracking-tight text-foreground">{ticket.title}</h1>
+                        <p className="text-xs text-muted-foreground">
+                            Opened by <span className="font-medium text-foreground">{ticket.requester.name}</span> ·{' '}
                             {formatDateTime(ticket.created_at)}
                         </p>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">
-                        {can.assign_to_self && ticket.assignee?.id !== undefined && (
-                            <button
+                        {can.assign_to_self && ticket.assignee !== null && (
+                            <Button
                                 type="button"
+                                variant="outline"
                                 onClick={() => router.post(`/tickets/${ticket.id}/assign-to-me`, {}, { preserveScroll: true })}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50"
                             >
                                 <UserCheck className="h-4 w-4" />
                                 Claim ticket
-                            </button>
+                            </Button>
                         )}
                         {can.assign_to_self && ticket.assignee === null && (
-                            <button
+                            <Button
                                 type="button"
                                 onClick={() => router.post(`/tickets/${ticket.id}/assign-to-me`, {}, { preserveScroll: true })}
-                                className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-slate-800"
                             >
                                 <UserPlus className="h-4 w-4" />
                                 Assign to me
-                            </button>
+                            </Button>
                         )}
                         {can.update && (
-                            <Link
-                                href={`/tickets/${ticket.id}/edit`}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-2xs transition hover:bg-slate-50"
-                            >
+                            <Link href={`/tickets/${ticket.id}/edit`} className={buttonVariants({ variant: 'outline' })}>
                                 <Edit3 className="h-4 w-4" />
                                 Edit
                             </Link>
                         )}
                         {can.delete && (
-                            <button
+                            <Button
                                 type="button"
+                                variant="destructiveOutline"
                                 onClick={() => setDeleteTicketOpen(true)}
-                                className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-2 text-sm font-medium text-rose-600 shadow-2xs transition hover:bg-rose-50"
                             >
                                 <Trash2 className="h-4 w-4" />
                                 Delete
-                            </button>
+                            </Button>
                         )}
                     </div>
                 </div>
 
                 {/* Main 2-column layout */}
                 <div className="grid gap-6 lg:grid-cols-3">
-                    {/* Left: Description + Discussion */}
                     <div className="space-y-6 lg:col-span-2">
-                        <section className="rounded-xl border border-slate-200/90 bg-white p-6 shadow-2xs">
-                            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                        <Card className="p-6">
+                            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                 Description
                             </h2>
-                            <div className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">
+                            <div className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground">
                                 {ticket.description}
                             </div>
-                        </section>
+                        </Card>
 
                         <section className="space-y-4">
-                            <div className="flex items-center justify-between">
-                                <h2 className="text-sm font-semibold text-slate-900">
-                                    Conversation ({comments.length})
-                                </h2>
-                            </div>
+                            <h2 className="text-sm font-semibold text-foreground">
+                                Conversation ({comments.length})
+                            </h2>
 
                             {comments.length === 0 ? (
-                                <div className="rounded-xl border border-dashed border-slate-200 bg-white/70 px-6 py-8 text-center text-sm text-slate-500">
+                                <Card className="border-dashed px-6 py-8 text-center text-sm text-muted-foreground">
                                     No comments yet. Start the conversation below.
-                                </div>
+                                </Card>
                             ) : (
                                 <div className="space-y-3">
                                     {comments.map((comment) => (
@@ -237,18 +317,18 @@ export default function TicketsShow({
                                             key={comment.id}
                                             className={`rounded-xl border p-4 shadow-2xs ${
                                                 comment.is_internal
-                                                    ? 'border-amber-200 bg-amber-50/60'
-                                                    : 'border-slate-200/90 bg-white'
+                                                    ? 'border-amber-200 bg-amber-50/70 dark:border-amber-800/70 dark:bg-amber-950/35'
+                                                    : 'border-border bg-card'
                                             }`}
                                         >
                                             <div className="flex items-start justify-between gap-3">
                                                 <div className="flex items-center gap-2.5">
-                                                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-slate-200 text-xs font-semibold text-slate-700">
+                                                    <span className="flex h-7 w-7 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-secondary-foreground">
                                                         {getInitials(comment.author.name)}
                                                     </span>
                                                     <div>
                                                         <div className="flex flex-wrap items-center gap-2">
-                                                            <span className="text-sm font-medium text-slate-900">
+                                                            <span className="text-sm font-medium text-foreground">
                                                                 {comment.author.name}
                                                             </span>
                                                             <RoleBadge
@@ -256,13 +336,13 @@ export default function TicketsShow({
                                                                 label={comment.author.role_label}
                                                             />
                                                             {comment.is_internal && (
-                                                                <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800">
+                                                                <span className="inline-flex items-center gap-1 rounded-md bg-amber-100 px-2 py-0.5 text-[11px] font-medium text-amber-800 dark:bg-amber-900/60 dark:text-amber-200">
                                                                     <Lock className="h-3 w-3" />
                                                                     Internal note
                                                                 </span>
                                                             )}
                                                         </div>
-                                                        <p className="text-xs text-slate-400">
+                                                        <p className="text-xs text-muted-foreground">
                                                             {formatDateTime(comment.created_at)}
                                                         </p>
                                                     </div>
@@ -274,7 +354,7 @@ export default function TicketsShow({
                                                             <button
                                                                 type="button"
                                                                 onClick={() => startEditComment(comment)}
-                                                                className="rounded p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700"
+                                                                className="rounded p-1.5 text-muted-foreground transition hover:bg-accent hover:text-foreground"
                                                                 aria-label="Edit comment"
                                                             >
                                                                 <Pencil className="h-3.5 w-3.5" />
@@ -284,7 +364,7 @@ export default function TicketsShow({
                                                             <button
                                                                 type="button"
                                                                 onClick={() => setCommentToDelete(comment)}
-                                                                className="rounded p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600"
+                                                                className="rounded p-1.5 text-muted-foreground transition hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/60 dark:hover:text-rose-400"
                                                                 aria-label="Delete comment"
                                                             >
                                                                 <Trash2 className="h-3.5 w-3.5" />
@@ -299,37 +379,37 @@ export default function TicketsShow({
                                                     onSubmit={(e) => saveEditComment(e, comment.id)}
                                                     className="mt-3 space-y-2.5"
                                                 >
-                                                    <textarea
+                                                    <Textarea
                                                         rows={3}
                                                         value={editCommentForm.data.body}
                                                         required
                                                         onChange={(e) => editCommentForm.setData('body', e.target.value)}
-                                                        className="block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-slate-900 focus:outline-none"
                                                     />
                                                     {editCommentForm.errors.body && (
-                                                        <p className="text-xs text-rose-600">
+                                                        <p className="text-xs text-rose-600 dark:text-rose-400">
                                                             {editCommentForm.errors.body}
                                                         </p>
                                                     )}
                                                     <div className="flex justify-end gap-2">
-                                                        <button
+                                                        <Button
                                                             type="button"
+                                                            variant="outline"
+                                                            size="sm"
                                                             onClick={() => setEditingCommentId(null)}
-                                                            className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600"
                                                         >
                                                             Cancel
-                                                        </button>
-                                                        <button
+                                                        </Button>
+                                                        <Button
                                                             type="submit"
+                                                            size="sm"
                                                             disabled={editCommentForm.processing}
-                                                            className="rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-medium text-white"
                                                         >
                                                             Save
-                                                        </button>
+                                                        </Button>
                                                     </div>
                                                 </form>
                                             ) : (
-                                                <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-slate-700">
+                                                <p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-foreground/90">
                                                     {comment.body}
                                                 </p>
                                             )}
@@ -339,104 +419,103 @@ export default function TicketsShow({
                             )}
 
                             {can.comment && (
-                                <form
-                                    onSubmit={submitComment}
-                                    className="rounded-xl border border-slate-200/90 bg-white p-4 shadow-2xs"
-                                >
-                                    <label htmlFor="comment-body" className="block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                                        Add reply
-                                    </label>
-                                    <textarea
-                                        id="comment-body"
-                                        rows={3}
-                                        value={commentForm.data.body}
-                                        required
-                                        placeholder={
-                                            commentForm.data.is_internal
-                                                ? 'Write an internal note visible only to staff...'
-                                                : 'Write a reply...'
-                                        }
-                                        onChange={(e) => commentForm.setData('body', e.target.value)}
-                                        className="mt-2 block w-full rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:bg-white focus:outline-none focus:ring-2 focus:ring-slate-900/10"
-                                    />
-                                    {commentForm.errors.body && (
-                                        <p className="mt-1 text-xs text-rose-600">{commentForm.errors.body}</p>
-                                    )}
-                                    <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-                                        {can.comment_internal ? (
-                                            <label className="inline-flex items-center gap-2 text-xs font-medium text-slate-600">
-                                                <input
-                                                    type="checkbox"
-                                                    checked={commentForm.data.is_internal}
-                                                    onChange={(e) => commentForm.setData('is_internal', e.target.checked)}
-                                                    className="h-4 w-4 rounded border-slate-300 text-amber-600 focus:ring-amber-600"
-                                                />
-                                                <Lock className="h-3.5 w-3.5 text-amber-600" />
-                                                Internal note (staff only)
-                                            </label>
-                                        ) : (
-                                            <span />
-                                        )}
-                                        <button
-                                            type="submit"
-                                            disabled={commentForm.processing}
-                                            className="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3.5 py-2 text-sm font-medium text-white shadow-xs transition hover:bg-slate-800 disabled:opacity-60"
+                                <Card className="p-4">
+                                    <form onSubmit={submitComment}>
+                                        <label
+                                            htmlFor="comment-body"
+                                            className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground"
                                         >
-                                            <Send className="h-3.5 w-3.5" />
-                                            {commentForm.data.is_internal ? 'Add internal note' : 'Post reply'}
-                                        </button>
-                                    </div>
-                                </form>
+                                            Add reply
+                                        </label>
+                                        <Textarea
+                                            id="comment-body"
+                                            rows={3}
+                                            value={commentForm.data.body}
+                                            required
+                                            placeholder={
+                                                commentForm.data.is_internal
+                                                    ? 'Write an internal note visible only to staff...'
+                                                    : 'Write a reply...'
+                                            }
+                                            onChange={(e) => commentForm.setData('body', e.target.value)}
+                                            className="mt-2"
+                                        />
+                                        {commentForm.errors.body && (
+                                            <p className="mt-1 text-xs text-rose-600 dark:text-rose-400">
+                                                {commentForm.errors.body}
+                                            </p>
+                                        )}
+                                        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+                                            {can.comment_internal ? (
+                                                <label className="inline-flex items-center gap-2 text-xs font-medium text-muted-foreground">
+                                                    <input
+                                                        type="checkbox"
+                                                        checked={commentForm.data.is_internal}
+                                                        onChange={(e) =>
+                                                            commentForm.setData('is_internal', e.target.checked)
+                                                        }
+                                                        className="h-4 w-4 rounded border-input text-amber-600 focus:ring-amber-600"
+                                                    />
+                                                    <Lock className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                                                    Internal note (staff only)
+                                                </label>
+                                            ) : (
+                                                <span />
+                                            )}
+                                            <Button type="submit" disabled={commentForm.processing}>
+                                                <Send className="h-3.5 w-3.5" />
+                                                {commentForm.data.is_internal ? 'Add internal note' : 'Post reply'}
+                                            </Button>
+                                        </div>
+                                    </form>
+                                </Card>
                             )}
                         </section>
                     </div>
 
-                    {/* Right Sidebar: Workflow, Assignment, SLA & Audit Log */}
+                    {/* Right Sidebar */}
                     <aside className="space-y-5">
-                        {/* Quick Status Transition */}
                         {can.update && (
-                            <section className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-                                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <Card className="p-5">
+                                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Workflow Status
                                 </h2>
-                                <p className="mt-1 text-xs text-slate-400">
+                                <p className="mt-1 text-xs text-muted-foreground">
                                     Only valid state machine transitions are selectable.
                                 </p>
                                 <div className="mt-3 flex flex-wrap gap-1.5">
                                     {allowed_statuses.map((opt) => {
                                         const isCurrent = opt.value === ticket.status;
                                         return (
-                                            <button
+                                            <Button
                                                 key={opt.value}
                                                 type="button"
+                                                size="sm"
+                                                variant={isCurrent ? 'default' : 'outline'}
                                                 disabled={isCurrent}
+                                                aria-current={isCurrent ? 'true' : undefined}
+                                                className={isCurrent ? 'disabled:opacity-100' : undefined}
                                                 onClick={() => handleQuickStatusChange(opt.value)}
-                                                className={`rounded-lg px-3 py-1.5 text-xs font-medium transition ${
-                                                    isCurrent
-                                                        ? 'bg-slate-900 text-white'
-                                                        : 'border border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                                                }`}
                                             >
                                                 {opt.label}
-                                            </button>
+                                            </Button>
                                         );
                                     })}
                                 </div>
-                            </section>
+                            </Card>
                         )}
 
-                        {/* Admin Assignment Widget */}
                         {can.assign_to_other && (
-                            <section className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-                                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                            <Card className="p-5">
+                                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Assign Technician
                                 </h2>
                                 <form onSubmit={handleAssignSubmit} className="mt-3 space-y-2.5">
-                                    <select
+                                    <Select
                                         aria-label="Select assignee"
                                         value={assignForm.data.assignee_id}
                                         onChange={(e) => assignForm.setData('assignee_id', e.target.value)}
-                                        className="block w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-900 focus:border-slate-900 focus:outline-none"
+                                        className="w-full"
                                     >
                                         <option value="">Unassigned</option>
                                         {staff.map((member) => (
@@ -444,27 +523,32 @@ export default function TicketsShow({
                                                 {member.name} ({member.role})
                                             </option>
                                         ))}
-                                    </select>
+                                    </Select>
                                     {assignForm.errors.assignee_id && (
-                                        <p className="text-xs text-rose-600">{assignForm.errors.assignee_id}</p>
+                                        <p className="text-xs text-rose-600 dark:text-rose-400">
+                                            {assignForm.errors.assignee_id}
+                                        </p>
                                     )}
-                                    <button
+                                    <Button
                                         type="submit"
+                                        variant="secondary"
+                                        size="sm"
                                         disabled={assignForm.processing}
-                                        className="w-full rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs font-semibold text-slate-800 transition hover:bg-slate-100 disabled:opacity-60"
+                                        className="w-full"
                                     >
                                         Update assignment
-                                    </button>
+                                    </Button>
                                 </form>
-                            </section>
+                            </Card>
                         )}
 
-                        {/* Details & SLA */}
-                        <section className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
-                            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Details</h2>
+                        <Card className="p-5">
+                            <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                                Details
+                            </h2>
                             <dl className="mt-3 space-y-3 text-sm">
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">SLA Status</dt>
+                                    <dt className="text-muted-foreground">SLA Status</dt>
                                     <dd>
                                         <SlaBadge
                                             status={ticket.status}
@@ -474,50 +558,51 @@ export default function TicketsShow({
                                     </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">Requester</dt>
-                                    <dd className="font-medium text-slate-900">{ticket.requester.name}</dd>
+                                    <dt className="text-muted-foreground">Requester</dt>
+                                    <dd className="font-medium text-foreground">{ticket.requester.name}</dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">Assignee</dt>
-                                    <dd className="font-medium text-slate-900">
+                                    <dt className="text-muted-foreground">Assignee</dt>
+                                    <dd className="font-medium text-foreground">
                                         {ticket.assignee?.name ?? (
-                                            <span className="font-normal italic text-slate-400">Unassigned</span>
+                                            <span className="font-normal italic text-muted-foreground">Unassigned</span>
                                         )}
                                     </dd>
                                 </div>
                                 <div className="flex items-center justify-between gap-2">
-                                    <dt className="text-slate-500">SLA Deadline</dt>
-                                    <dd className="text-xs text-slate-600">{formatDateTime(ticket.sla_due_at)}</dd>
+                                    <dt className="text-muted-foreground">SLA Deadline</dt>
+                                    <dd className="text-xs text-muted-foreground">{formatDateTime(ticket.sla_due_at)}</dd>
                                 </div>
                                 {ticket.closed_at && (
                                     <div className="flex items-center justify-between gap-2">
-                                        <dt className="text-slate-500">Closed At</dt>
-                                        <dd className="text-xs text-slate-600">{formatDateTime(ticket.closed_at)}</dd>
+                                        <dt className="text-muted-foreground">Closed At</dt>
+                                        <dd className="text-xs text-muted-foreground">
+                                            {formatDateTime(ticket.closed_at)}
+                                        </dd>
                                     </div>
                                 )}
                             </dl>
-                        </section>
+                        </Card>
 
-                        {/* Append-only Audit Trail */}
-                        <section className="rounded-xl border border-slate-200/90 bg-white p-5 shadow-2xs">
+                        <Card className="p-5">
                             <div className="flex items-center gap-2">
-                                <History className="h-4 w-4 text-slate-400" />
-                                <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">
+                                <History className="h-4 w-4 text-muted-foreground" />
+                                <h2 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
                                     Audit Timeline
                                 </h2>
                             </div>
-                            <ol className="mt-3.5 space-y-3 border-l border-slate-200 pl-3.5">
+                            <ol className="mt-3.5 space-y-3 border-l border-border pl-3.5">
                                 {activities.map((activity) => (
                                     <li key={activity.id} className="relative text-xs">
-                                        <span className="absolute top-1 -left-[18px] h-2 w-2 rounded-full bg-slate-300 ring-2 ring-white" />
-                                        <p className="font-medium text-slate-800">{formatActivityDetail(activity)}</p>
-                                        <p className="mt-0.5 text-slate-400">
+                                        <span className="absolute top-1 -left-[18px] h-2 w-2 rounded-full bg-muted-foreground/50 ring-2 ring-card" />
+                                        <p className="font-medium text-foreground">{formatActivityDetail(activity)}</p>
+                                        <p className="mt-0.5 text-muted-foreground">
                                             {activity.actor_name} · {formatRelativeTime(activity.created_at)}
                                         </p>
                                     </li>
                                 ))}
                             </ol>
-                        </section>
+                        </Card>
                     </aside>
                 </div>
             </div>
