@@ -2,26 +2,33 @@
 
 namespace Database\Factories;
 
+use App\Models\Comment;
 use App\Models\Ticket;
 use App\Models\User;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
 /**
- * @extends \Illuminate\Database\Eloquent\Factories\Factory<\App\Models\Comment>
+ * @extends Factory<Comment>
  */
 class CommentFactory extends Factory
 {
     /**
-     * Define the model's default state.
-     *
      * @return array<string, mixed>
      */
     public function definition(): array
     {
         return [
-            'content' => fake()->sentence(),
-            'ticket_id' => Ticket::factory()->create()->id,
-            'author_id' => User::factory()->create()->id,
+            'ticket_id' => Ticket::factory(),
+            'author_id' => User::factory(),
+            'body' => fake()->paragraph(),
+            'is_internal' => false,
         ];
+    }
+
+    public function internal(): static
+    {
+        return $this->state(fn () => [
+            'is_internal' => true,
+        ]);
     }
 }
