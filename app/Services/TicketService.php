@@ -6,12 +6,15 @@ use App\Enums\TicketActivityAction;
 use App\Enums\TicketCategory;
 use App\Enums\TicketPriority;
 use App\Enums\TicketStatus;
+use App\Enums\UserRole;
 use App\Events\CommentPosted;
 use App\Events\TicketChanged;
+use App\Events\UserNotificationReceived;
 use App\Models\Comment;
 use App\Models\Ticket;
 use App\Models\TicketActivity;
 use App\Models\User;
+use App\Notifications\TicketInAppNotification;
 use App\Notifications\TicketUpdatedNotification;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
@@ -51,11 +54,14 @@ class TicketService
                     'assignee_id' => $assignee->id,
                     'assignee_name' => $assignee->name,
                 ]);
-                $assignee->notify(new TicketUpdatedNotification($ticket, "Ticket #{$ticket->id} was assigned to you."));
             }
 
             return $ticket;
         });
+
+        if ($assignee !== null && $assignee->id !== $requester->id) {
+            $this->notifyUser($assignee, $ticket, "Ticket #{$ticket->id} was assigned to you.", 'assigned');
+        }
 
         $this->safeDispatch(new TicketChanged(
             ticketId: $ticket->id,
@@ -86,10 +92,10 @@ class TicketService
         }
 
         $previousStatus = $ticket->status;
+        $previousAssigneeId = $ticket->assignee_id;
 
-        $updated = DB::transaction(function () use ($ticket, $actor, $data, $previousStatus, $nextStatus, $nextPriority, $nextCategory): Ticket {
+        $updated = DB::transaction(function () use ($ticket, $actor, $data, $previousStatus, $previousAssigneeId, $nextStatus, $nextPriority, $nextCategory): Ticket {
             $previousPriority = $ticket->priority;
-            $previousAssigneeId = $ticket->assignee_id;
 
             // Derive closed_at deterministically from status transitions (never user input).
             $closedAt = $ticket->closed_at;
@@ -101,8 +107,12 @@ class TicketService
 
             // Recompute SLA deadline if priority changed while ticket is still open/in-progress.
             $slaDueAt = $ticket->sla_due_at;
+            $slaBreachedNotifiedAt = $ticket->sla_breached_notified_at;
             if ($previousPriority !== $nextPriority && $nextStatus->isActive()) {
                 $slaDueAt = $ticket->created_at->copy()->addHours($nextPriority->slaHours());
+                if ($slaDueAt->isFuture()) {
+                    $slaBreachedNotifiedAt = null;
+                }
             }
 
             $assigneeId = array_key_exists('assignee_id', $data)
@@ -121,6 +131,7 @@ class TicketService
                 'category' => $nextCategory,
                 'assignee_id' => $assigneeId,
                 'sla_due_at' => $slaDueAt,
+                'sla_breached_notified_at' => $slaBreachedNotifiedAt,
                 'closed_at' => $closedAt,
             ]);
 
@@ -129,11 +140,6 @@ class TicketService
                     'from' => $previousStatus->value,
                     'to' => $nextStatus->value,
                 ]);
-                if ($ticket->requester_id !== $actor->id) {
-                    $ticket->requester->notify(
-                        new TicketUpdatedNotification($ticket, "Status changed from {$previousStatus->label()} to {$nextStatus->label()}.")
-                    );
-                }
             }
 
             if ($previousPriority !== $nextPriority) {
@@ -144,7 +150,7 @@ class TicketService
             }
 
             if ($previousAssigneeId !== $assigneeId) {
-                $this->recordAssignmentChange($ticket, $actor, $assigneeId);
+                $this->recordAssignmentActivity($ticket, $actor, $assigneeId);
             }
 
             if ($detailsChanged) {
@@ -153,6 +159,24 @@ class TicketService
 
             return $ticket->refresh();
         });
+
+        if ($previousStatus !== $nextStatus && $updated->requester_id !== $actor->id) {
+            $this->notifyUser(
+                $updated->requester,
+                $updated,
+                "Status changed from {$previousStatus->label()} to {$nextStatus->label()}.",
+                'status_changed',
+            );
+        }
+
+        if ($previousAssigneeId !== $updated->assignee_id && $updated->assignee !== null && $updated->assignee->id !== $actor->id) {
+            $this->notifyUser(
+                $updated->assignee,
+                $updated,
+                "{$actor->name} assigned Ticket #{$updated->id} to you.",
+                'assigned',
+            );
+        }
 
         $summary = $previousStatus !== $nextStatus
             ? "{$actor->name} moved Ticket #{$updated->id} to {$nextStatus->label()}"
@@ -182,10 +206,19 @@ class TicketService
 
         $updated = DB::transaction(function () use ($ticket, $actor, $nextAssigneeId): Ticket {
             $ticket->update(['assignee_id' => $nextAssigneeId]);
-            $this->recordAssignmentChange($ticket, $actor, $nextAssigneeId);
+            $this->recordAssignmentActivity($ticket, $actor, $nextAssigneeId);
 
             return $ticket->refresh();
         });
+
+        if ($assignee !== null && $assignee->id !== $actor->id) {
+            $this->notifyUser(
+                $assignee,
+                $updated,
+                "{$actor->name} assigned Ticket #{$updated->id} to you.",
+                'assigned',
+            );
+        }
 
         $summary = $assignee
             ? "{$actor->name} assigned Ticket #{$updated->id} to {$assignee->name}"
@@ -239,14 +272,26 @@ class TicketService
                 ['comment_id' => $comment->id],
             );
 
-            if (! $isInternal && $ticket->requester_id !== $author->id) {
-                $ticket->requester->notify(
-                    new TicketUpdatedNotification($ticket, "{$author->name} replied to your ticket.")
-                );
-            }
-
             return $comment;
         });
+
+        if (! $isInternal && $ticket->requester_id !== $author->id) {
+            $this->notifyUser(
+                $ticket->requester,
+                $ticket,
+                "{$author->name} replied to Ticket #{$ticket->id}.",
+                'comment',
+            );
+        }
+
+        if (! $isInternal && $ticket->assignee !== null && $ticket->assignee_id !== $author->id) {
+            $this->notifyUser(
+                $ticket->assignee,
+                $ticket,
+                "{$author->name} replied to Ticket #{$ticket->id}.",
+                'comment',
+            );
+        }
 
         $this->safeDispatch(new CommentPosted(
             ticketId: $ticket->id,
@@ -295,7 +340,77 @@ class TicketService
         ));
     }
 
-    private function recordAssignmentChange(Ticket $ticket, User $actor, ?int $assigneeId): void
+    /**
+     * Atomically and idempotently escalates active tickets whose SLA deadline has passed.
+     */
+    public function escalateBreachedSlas(): int
+    {
+        $candidates = Ticket::query()
+            ->whereIn('status', TicketStatus::activeValues())
+            ->where('sla_due_at', '<', now())
+            ->whereNull('sla_breached_notified_at')
+            ->with('assignee')
+            ->get();
+
+        if ($candidates->isEmpty()) {
+            return 0;
+        }
+
+        $admins = User::query()->where('role', UserRole::Admin->value)->get();
+        $escalatedCount = 0;
+
+        foreach ($candidates as $ticket) {
+            $claimed = DB::transaction(function () use ($ticket): bool {
+                // Atomic conditional update guarantees idempotency even under concurrent schedulers.
+                $affected = Ticket::query()
+                    ->whereKey($ticket->id)
+                    ->whereNull('sla_breached_notified_at')
+                    ->update(['sla_breached_notified_at' => now()]);
+
+                if ($affected !== 1) {
+                    return false;
+                }
+
+                $this->recordActivity($ticket, null, TicketActivityAction::SlaBreached, [
+                    'priority' => $ticket->priority->value,
+                    'sla_due_at' => $ticket->sla_due_at?->toIso8601String(),
+                ]);
+
+                return true;
+            });
+
+            if (! $claimed) {
+                continue;
+            }
+
+            $escalatedCount++;
+            $ticket->refresh();
+
+            $recipients = $admins->keyBy('id');
+            if ($ticket->assignee !== null) {
+                $recipients->put($ticket->assignee->id, $ticket->assignee);
+            }
+
+            $summary = "SLA breached on Ticket #{$ticket->id} ({$ticket->priority->label()} priority)";
+            foreach ($recipients as $recipient) {
+                $this->notifyUser($recipient, $ticket, $summary, 'sla_breached');
+            }
+
+            $this->safeDispatch(new TicketChanged(
+                ticketId: $ticket->id,
+                ticketTitle: $ticket->title,
+                requesterId: $ticket->requester_id,
+                changeType: 'updated',
+                summary: $summary,
+                actorId: 0,
+                actorName: 'SLA Monitor',
+            ));
+        }
+
+        return $escalatedCount;
+    }
+
+    private function recordAssignmentActivity(Ticket $ticket, User $actor, ?int $assigneeId): void
     {
         if ($assigneeId === null) {
             $this->recordActivity($ticket, $actor, TicketActivityAction::Unassigned);
@@ -308,25 +423,36 @@ class TicketService
             'assignee_id' => $assigneeId,
             'assignee_name' => $assignee?->name,
         ]);
-
-        if ($assignee !== null && $assignee->id !== $actor->id) {
-            $assignee->notify(
-                new TicketUpdatedNotification($ticket, "{$actor->name} assigned Ticket #{$ticket->id} to you.")
-            );
-        }
     }
 
     /**
      * @param  array<string, mixed>  $metadata
      */
-    private function recordActivity(Ticket $ticket, User $actor, TicketActivityAction $action, array $metadata = []): void
+    private function recordActivity(Ticket $ticket, ?User $actor, TicketActivityAction $action, array $metadata = []): void
     {
         TicketActivity::create([
             'ticket_id' => $ticket->id,
-            'actor_id' => $actor->id,
+            'actor_id' => $actor?->id,
             'action' => $action,
             'metadata' => $metadata ?: null,
         ]);
+    }
+
+    private function notifyUser(User $recipient, Ticket $ticket, string $summary, string $category): void
+    {
+        // Persist in-app notification immediately so the bell works even without a queue worker.
+        $recipient->notifyNow(new TicketInAppNotification($ticket, $summary, $category));
+
+        // Queue email delivery asynchronously using Laravel 13 PHP Attributes (#[Tries], #[Backoff]).
+        $recipient->notify(new TicketUpdatedNotification($ticket, $summary));
+
+        // Push lightweight signal to the user's private Reverb notification channel.
+        $this->safeDispatch(new UserNotificationReceived(
+            userId: $recipient->id,
+            ticketId: $ticket->id,
+            summary: $summary,
+            category: $category,
+        ));
     }
 
     /**

@@ -3,6 +3,7 @@ import { BarChart3, LifeBuoy, LogOut, Menu, Plus, Radio, Ticket, User as UserIco
 import { useState, type ReactNode } from 'react';
 import { RoleBadge } from '@/components/Badges';
 import { FlashToaster } from '@/components/FlashToaster';
+import { NotificationBell } from '@/components/NotificationBell';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { ThemeToggle } from '@/components/ui/theme-toggle';
 import { useRealtimeStatus } from '@/lib/echo';
@@ -82,6 +83,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                             </span>
                         )}
 
+                        <NotificationBell />
                         <ThemeToggle />
 
                         <Link href="/tickets/create" className={buttonVariants({ size: 'sm' })}>
@@ -120,6 +122,7 @@ export function AppLayout({ children }: AppLayoutProps) {
                     </div>
 
                     <div className="flex items-center gap-1 md:hidden">
+                        <NotificationBell />
                         <ThemeToggle />
                         <Button
                             type="button"

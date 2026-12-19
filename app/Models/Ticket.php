@@ -27,6 +27,7 @@ class Ticket extends Model
         'requester_id',
         'assignee_id',
         'sla_due_at',
+        'sla_breached_notified_at',
         'closed_at',
     ];
 
@@ -40,6 +41,7 @@ class Ticket extends Model
             'priority' => TicketPriority::class,
             'category' => TicketCategory::class,
             'sla_due_at' => 'datetime',
+            'sla_breached_notified_at' => 'datetime',
             'closed_at' => 'datetime',
         ];
     }

@@ -2,6 +2,7 @@ import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import {
     ArrowLeft,
     Edit3,
+    Eye,
     History,
     Lock,
     Pencil,
@@ -24,6 +25,7 @@ import type {
     ActivityItem,
     CommentItem,
     CommentPostedPayload,
+    PresenceMember,
     SelectOption,
     SharedProps,
     StaffOption,
@@ -62,6 +64,7 @@ export default function TicketsShow({
     const [deletingTicket, setDeletingTicket] = useState(false);
     const [commentToDelete, setCommentToDelete] = useState<CommentItem | null>(null);
     const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+    const [activeViewers, setActiveViewers] = useState<PresenceMember[]>([]);
 
     const commentForm = useForm({
         body: '',
@@ -116,9 +119,11 @@ export default function TicketsShow({
             toast.info(`${payload.actor_name} ${verb} Ticket #${payload.ticket_id}`);
         });
 
-        // Staff also subscribe to the isolated internal-notes channel; clients never authorize onto it.
+        // Staff also subscribe to the isolated internal-notes channel and presence channel.
         const staffChannelName = `tickets.${ticket.id}.staff`;
+        const presenceChannelName = `tickets.${ticket.id}.presence`;
         const staffChannel = user.is_staff ? echo.private(staffChannelName) : null;
+
         if (staffChannel) {
             staffChannel.listen('.comment.posted', (payload: CommentPostedPayload) => {
                 if (payload.actor_id === user.id) {
@@ -133,6 +138,18 @@ export default function TicketsShow({
                           : 'added an internal note on';
                 toast.info(`${payload.actor_name} ${verb} Ticket #${payload.ticket_id}`);
             });
+
+            echo.join(presenceChannelName)
+                .here((members: PresenceMember[]) => {
+                    setActiveViewers(members.filter((m) => m.id !== user.id));
+                })
+                .joining((member: PresenceMember) => {
+                    if (member.id === user.id) return;
+                    setActiveViewers((prev) => (prev.some((m) => m.id === member.id) ? prev : [...prev, member]));
+                })
+                .leaving((member: PresenceMember) => {
+                    setActiveViewers((prev) => prev.filter((m) => m.id !== member.id));
+                });
         }
 
         return () => {
@@ -142,6 +159,8 @@ export default function TicketsShow({
             if (staffChannel) {
                 staffChannel.stopListening('.comment.posted');
                 echo.leave(staffChannelName);
+                echo.leave(presenceChannelName);
+                setActiveViewers([]);
             }
         };
     }, [ticket.id, user?.id, user?.is_staff, realtime]);
@@ -248,6 +267,27 @@ export default function TicketsShow({
                             Opened by <span className="font-medium text-foreground">{ticket.requester.name}</span> ·{' '}
                             {formatDateTime(ticket.created_at)}
                         </p>
+                        {activeViewers.length > 0 && (
+                            <div
+                                data-testid="presence-viewers"
+                                className="mt-2 inline-flex flex-wrap items-center gap-2 rounded-lg border border-sky-200/80 bg-sky-50/70 px-3 py-1.5 text-xs text-sky-800 dark:border-sky-800/70 dark:bg-sky-950/50 dark:text-sky-200"
+                            >
+                                <Eye className="h-3.5 w-3.5 shrink-0" />
+                                <span className="font-medium">Also viewing now:</span>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                    {activeViewers.map((viewer) => (
+                                        <span
+                                            key={viewer.id}
+                                            className="inline-flex items-center gap-1 rounded-md bg-card px-2 py-0.5 text-[11px] font-medium text-foreground ring-1 ring-inset ring-border"
+                                        >
+                                            <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                                            {viewer.name}
+                                            <span className="text-muted-foreground">({viewer.role})</span>
+                                        </span>
+                                    ))}
+                                </div>
+                            </div>
+                        )}
                     </div>
 
                     <div className="flex flex-wrap items-center gap-2">

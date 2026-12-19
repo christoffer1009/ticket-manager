@@ -12,6 +12,7 @@ enum TicketActivityAction: string
     case Unassigned = 'unassigned';
     case Commented = 'commented';
     case InternalNoteAdded = 'internal_note_added';
+    case SlaBreached = 'sla_breached';
 
     public function label(): string
     {
@@ -24,6 +25,7 @@ enum TicketActivityAction: string
             self::Unassigned => 'Ticket unassigned',
             self::Commented => 'Comment added',
             self::InternalNoteAdded => 'Internal note added',
+            self::SlaBreached => 'SLA breached',
         };
     }
 }

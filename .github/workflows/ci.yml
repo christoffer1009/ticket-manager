@@ -8,7 +8,7 @@ on:
 
 jobs:
   test-and-lint:
-    name: PHP 8.3 · Pest 4 · Pint · TypeScript
+    name: PHP 8.3 · SQLite · Pest 4 · Pint · TypeScript
     runs-on: ubuntu-latest
 
     steps:
@@ -48,5 +48,53 @@ jobs:
       - name: Check code style (Laravel Pint)
         run: vendor/bin/pint --test
 
-      - name: Run Pest test suite
+      - name: Run Pest test suite (SQLite)
+        run: php artisan test
+
+  postgres-tests:
+    name: PHP 8.3 · PostgreSQL 16 · Pest 4
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: ticket_manager_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: secret
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: pdo_pgsql, pgsql, mbstring, xml, curl, zip
+          coverage: none
+
+      - name: Install Composer dependencies
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - name: Prepare environment
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+
+      - name: Run Pest test suite (PostgreSQL 16)
+        env:
+          DB_CONNECTION: pgsql
+          DB_HOST: 127.0.0.1
+          DB_PORT: 5432
+          DB_DATABASE: ticket_manager_test
+          DB_USERNAME: postgres
+          DB_PASSWORD: secret
         run: php artisan test

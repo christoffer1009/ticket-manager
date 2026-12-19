@@ -147,5 +147,22 @@ describe('Real-Time Broadcasting (Laravel Reverb) & RBAC Channel Isolation', fun
         $this->actingAs($owner)
             ->post('/broadcasting/auth', ['channel_name' => "private-tickets.{$ticket->id}.staff", 'socket_id' => '1234.5678'])
             ->assertForbidden();
+
+        // presence-tickets.{id}.presence: staff allowed with member metadata, clients denied
+        $this->actingAs($tech)
+            ->post('/broadcasting/auth', ['channel_name' => "presence-tickets.{$ticket->id}.presence", 'socket_id' => '1234.5678'])
+            ->assertOk()
+            ->assertJsonPath('channel_data', fn (string $json) => str_contains($json, $tech->name));
+        $this->actingAs($owner)
+            ->post('/broadcasting/auth', ['channel_name' => "presence-tickets.{$ticket->id}.presence", 'socket_id' => '1234.5678'])
+            ->assertForbidden();
+
+        // private-users.{id}: owner allowed, other users denied
+        $this->actingAs($owner)
+            ->post('/broadcasting/auth', ['channel_name' => "private-users.{$owner->id}", 'socket_id' => '1234.5678'])
+            ->assertOk();
+        $this->actingAs($otherClient)
+            ->post('/broadcasting/auth', ['channel_name' => "private-users.{$owner->id}", 'socket_id' => '1234.5678'])
+            ->assertForbidden();
     });
 });

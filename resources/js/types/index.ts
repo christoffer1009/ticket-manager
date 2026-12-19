@@ -21,10 +21,40 @@ export interface RealtimeConfig {
     scheme: string | null;
 }
 
+export interface NotificationItem {
+    id: string;
+    ticket_id: number | null;
+    ticket_title: string | null;
+    summary: string;
+    category: 'assigned' | 'status_changed' | 'comment' | 'sla_breached' | 'ticket_update' | string;
+    url: string;
+    read_at: string | null;
+    created_at: string | null;
+}
+
+export interface NotificationsProp {
+    unread_count: number;
+    items: NotificationItem[];
+}
+
+export interface PresenceMember {
+    id: number;
+    name: string;
+    role: string;
+}
+
+export interface UserNotificationPayload {
+    ticket_id: number;
+    summary: string;
+    category: string;
+    occurred_at: string;
+}
+
 export interface SharedProps {
     auth: {
         user: AuthUser | null;
     };
+    notifications: NotificationsProp;
     flash: {
         id?: string | null;
         success: string | null;

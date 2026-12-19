@@ -11,6 +11,7 @@ use App\Models\Comment;
 use App\Models\Ticket;
 use App\Models\TicketActivity;
 use App\Models\User;
+use App\Notifications\TicketInAppNotification;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
 
@@ -230,6 +231,29 @@ class DatabaseSeeder extends Seeder
                 'metadata' => ['from' => TicketStatus::Open->value, 'to' => TicketStatus::Closed->value],
                 'created_at' => $closedAt,
             ]);
+        }
+
+        // Trigger one initial SLA escalation for the overdue demo ticket (#1) so Admin/Tech see a live bell notification.
+        $firstOverdue = Ticket::query()->where('sla_due_at', '<', now())->first();
+        if ($firstOverdue !== null) {
+            $firstOverdue->update(['sla_breached_notified_at' => now()->subMinutes(15)]);
+            TicketActivity::create([
+                'ticket_id' => $firstOverdue->id,
+                'actor_id' => null,
+                'action' => TicketActivityAction::SlaBreached,
+                'metadata' => ['priority' => $firstOverdue->priority->value],
+                'created_at' => now()->subMinutes(15),
+            ]);
+            $admin->notifyNow(new TicketInAppNotification(
+                $firstOverdue,
+                "SLA breached on Ticket #{$firstOverdue->id} (Critical priority)",
+                'sla_breached',
+            ));
+            $tech1->notifyNow(new TicketInAppNotification(
+                $firstOverdue,
+                "SLA breached on Ticket #{$firstOverdue->id} (Critical priority)",
+                'sla_breached',
+            ));
         }
     }
 }

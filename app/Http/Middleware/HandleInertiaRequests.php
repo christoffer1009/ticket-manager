@@ -3,6 +3,7 @@
 namespace App\Http\Middleware;
 
 use Illuminate\Http\Request;
+use Illuminate\Notifications\DatabaseNotification;
 use Inertia\Middleware;
 
 class HandleInertiaRequests extends Middleware
@@ -44,6 +45,25 @@ class HandleInertiaRequests extends Middleware
                     'is_staff' => $user->isStaff(),
                 ] : null,
             ],
+            'notifications' => fn (): array => $user ? [
+                'unread_count' => $user->unreadNotifications()->count(),
+                'items' => $user->notifications()
+                    ->latest()
+                    ->limit(10)
+                    ->get()
+                    ->map(fn (DatabaseNotification $notification): array => [
+                        'id' => $notification->id,
+                        'ticket_id' => $notification->data['ticket_id'] ?? null,
+                        'ticket_title' => $notification->data['ticket_title'] ?? null,
+                        'summary' => $notification->data['summary'] ?? 'Ticket updated',
+                        'category' => $notification->data['category'] ?? 'ticket_update',
+                        'url' => $notification->data['url'] ?? '/tickets',
+                        'read_at' => $notification->read_at?->toIso8601String(),
+                        'created_at' => $notification->created_at?->toIso8601String(),
+                    ])
+                    ->values()
+                    ->all(),
+            ] : ['unread_count' => 0, 'items' => []],
             'flash' => [
                 'id' => fn () => ($request->session()->has('success') || $request->session()->has('error'))
                     ? (string) microtime(true)
